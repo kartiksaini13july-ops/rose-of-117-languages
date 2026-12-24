@@ -28,7 +28,7 @@ async function ensureFontsLoaded(languages: LanguageEntry[]): Promise<void> {
     if (!seen.has(key)) {
       seen.add(key);
       loadPromises.push(
-        document.fonts.load(`500 48px ${primary}`, lang.phrase).catch(() => undefined)
+        document.fonts.load(`500 52px ${primary}`, lang.phrase).catch(() => undefined)
       );
     }
   }
@@ -66,36 +66,56 @@ export async function createLanguageTextAtlas(
 
   ctx.clearRect(0, 0, atlasSize, atlasSize);
 
-  const fontSize = Math.round(78 * scale);
+  const fontSize = Math.round(52 * scale);
   const padX = Math.round(22 * scale);
   const padY = Math.round(26 * scale);
   const cellGap = Math.round(16 * scale);
-  const rowHeight = Math.round(142 * scale);
+  const minCellHeight = Math.round(142 * scale);
+  const maxLineWidth = Math.round(600 * scale);
+  const lineHeight = Math.round(fontSize * 1.16);
 
   // First pass: measure all phrases cleanly with generous ascender/descender padding
   interface MeasuredItem {
     index: number;
     lang: LanguageEntry;
-    drawWidth: number;
+    lines: string[];
     cellWidth: number;
     cellHeight: number;
   }
 
   const measured: MeasuredItem[] = [];
+  function wrapPhrase(text: string, maxWidth: number): string[] {
+    const words = text.trim().split(/\s+/u);
+    const lines: string[] = [];
+    let line = '';
+
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (line && ctx.measureText(candidate).width > maxWidth) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = candidate;
+      }
+    }
+
+    if (line) lines.push(line);
+    return lines;
+  }
+
   for (let i = 0; i < LANGUAGES.length; i++) {
     const lang = LANGUAGES[i];
     ctx.font = `500 ${fontSize}px ${lang.fontFamily}`;
-    const metrics = ctx.measureText(lang.phrase);
-    const leftB = metrics.actualBoundingBoxLeft ?? 0;
-    const rightB = metrics.actualBoundingBoxRight ?? metrics.width;
-    const textWidth = Math.max(metrics.width, leftB + rightB);
+    ctx.direction = lang.rtl ? 'rtl' : 'ltr';
+    const lines = wrapPhrase(lang.phrase, maxLineWidth);
+    const textWidth = Math.max(...lines.map((line) => ctx.measureText(line).width));
 
     const cellWidth = Math.ceil(textWidth + padX * 2);
-    const cellHeight = rowHeight;
+    const cellHeight = Math.ceil(Math.max(minCellHeight, lines.length * lineHeight + padY * 2));
     measured.push({
       index: i,
       lang,
-      drawWidth: textWidth,
+      lines,
       cellWidth,
       cellHeight,
     });
@@ -104,12 +124,14 @@ export async function createLanguageTextAtlas(
   // Shelf packing into atlasSize x atlasSize
   let cursorX = cellGap;
   let cursorY = cellGap;
+  let shelfHeight = 0;
   const entries: PhraseAtlasEntry[] = [];
 
   for (const item of measured) {
     if (cursorX + item.cellWidth + cellGap > atlasSize) {
       cursorX = cellGap;
-      cursorY += rowHeight + cellGap;
+      cursorY += shelfHeight + cellGap;
+      shelfHeight = 0;
     }
 
     if (cursorY + item.cellHeight + cellGap > atlasSize) {
@@ -132,7 +154,10 @@ export async function createLanguageTextAtlas(
     ctx.fillStyle = '#ffffff';
     const centerX = x0 + w * 0.5;
     const centerY = y0 + h * 0.52;
-    ctx.fillText(item.lang.phrase, centerX, centerY);
+    const firstLineY = centerY - ((item.lines.length - 1) * lineHeight) / 2;
+    item.lines.forEach((line, lineIndex) => {
+      ctx.fillText(line, centerX, firstLineY + lineIndex * lineHeight);
+    });
     ctx.restore();
 
     // UV conversion: canvas y=0 is top, Three.js CanvasTexture (flipY=true) has v=1 at top
@@ -156,6 +181,7 @@ export async function createLanguageTextAtlas(
     });
 
     cursorX += w + cellGap;
+    shelfHeight = Math.max(shelfHeight, h);
   }
 
   const texture = new THREE.CanvasTexture(canvas);

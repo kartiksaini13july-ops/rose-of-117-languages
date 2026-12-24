@@ -1,10 +1,10 @@
 # 🌹 Rose of 117 Languages
 
-**22,186 ways to say "I love you". One rose. Pure code.**
+**22,186 ways to say “I love you, Anshi baby”. One rose. Pure code.**
 
 🌐 **Live demo:** https://rohitn22595.github.io/rose-of-117-languages/
 
-A 3D rose where every petal, leaf and stem is made of text: "I love you" written 22,186 times in 117 languages, from Tamil and Hindi to Korean, Arabic and French. The words fly in from every direction, pack into a glowing bud, grow a stem, and bloom. Then the camera dives into the petals to read individual languages up close.
+A 3D rose where every petal, leaf and stem is made of personalized text: “I love you, Anshi baby” expressed in 117 languages, from Tamil and Hindi to Korean, Arabic and French, repeated 22,186 times. The words fly in from every direction, pack into a glowing bud, grow a stem, and bloom. Then the camera dives into the petals to read individual languages up close.
 
 ![Rose of 117 Languages](docs/preview.jpg)
 
